@@ -38,6 +38,7 @@ class TokenStore @Inject constructor(
         private val KEY_TEXT_SCALE       = androidx.datastore.preferences.core.floatPreferencesKey("text_scale")
         private val KEY_HIGH_CONTRAST    = androidx.datastore.preferences.core.booleanPreferencesKey("high_contrast")
         private val KEY_CONTINUOUS_VOICE = androidx.datastore.preferences.core.booleanPreferencesKey("continuous_voice")
+        private val KEY_REMINDER_SETUP_DONE = androidx.datastore.preferences.core.booleanPreferencesKey("reminder_setup_done")
     }
 
     // ── Flows ─────────────────────────────────────────────────────────────────
@@ -52,6 +53,7 @@ class TokenStore @Inject constructor(
     val textScaleFlow: Flow<Float>         = context.dataStore.data.map { it[KEY_TEXT_SCALE] ?: 1.0f }
     val highContrastFlow: Flow<Boolean>    = context.dataStore.data.map { it[KEY_HIGH_CONTRAST] ?: false }
     val continuousVoiceFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_CONTINUOUS_VOICE] ?: false }
+    val reminderSetupDoneFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_REMINDER_SETUP_DONE] ?: false }
 
     fun isLoggedIn(): Flow<Boolean>      = accessTokenFlow.map { it != null }
 
@@ -131,6 +133,12 @@ class TokenStore @Inject constructor(
 
     suspend fun saveContinuousVoice(enabled: Boolean) {
         context.dataStore.edit { it[KEY_CONTINUOUS_VOICE] = enabled }
+    }
+
+    suspend fun isReminderSetupDone(): Boolean = reminderSetupDoneFlow.first()
+
+    suspend fun saveReminderSetupDone(done: Boolean) {
+        context.dataStore.edit { it[KEY_REMINDER_SETUP_DONE] = done }
     }
 
     suspend fun clearSession() {

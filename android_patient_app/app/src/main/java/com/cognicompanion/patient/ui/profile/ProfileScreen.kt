@@ -20,12 +20,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cognicompanion.patient.data.model.SupportedLanguage
+import com.cognicompanion.patient.ui.theme.CogniColors
 import com.cognicompanion.patient.util.AppStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     onLoggedOut: () -> Unit,
+    onOpenReminderSetup: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -38,14 +40,26 @@ fun ProfileScreen(
         if (uiState.loggedOut) onLoggedOut()
     }
 
+    var isUserRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isLoading) {
+        if (!uiState.isLoading) isUserRefreshing = false
+    }
+
     Scaffold(
+        containerColor = CogniColors.Ivory,
         topBar = {
-            TopAppBar(title = { Text(AppStrings.get("nav_profile", langCode)) })
+            TopAppBar(
+                title = { Text(AppStrings.get("nav_profile", langCode), fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = CogniColors.Ivory)
+            )
         }
     ) { padding ->
         PullToRefreshBox(
-            isRefreshing = uiState.isLoading,
-            onRefresh = viewModel::load,
+            isRefreshing = isUserRefreshing,
+            onRefresh = {
+                isUserRefreshing = true
+                viewModel.load()
+            },
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             Column(
@@ -184,6 +198,20 @@ fun ProfileScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        // Reminder & Background Alarms Setup
+                        OutlinedButton(
+                            onClick = onOpenReminderSetup,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Reminder & Battery Settings", fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.weight(1f))
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+
+                        HorizontalDivider()
 
                         // Simple mode
                         Row(

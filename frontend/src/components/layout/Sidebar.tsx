@@ -3,14 +3,19 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   CalendarDays,
+  Pill,
+  Stethoscope,
   TrendingUp,
   Gamepad2,
   Brain,
   MessageSquare,
 } from 'lucide-react';
 import { DataProtectionModal } from '../ui/DataProtectionModal';
+import { useAuth } from '../../context/AuthContext';
 
 export const Sidebar: React.FC = () => {
+  const { user } = useAuth();
+  const isDoctor = user?.role === 'DOCTOR';
   const [modalState, setModalState] = useState<{ isOpen: boolean; tab: 'privacy' | 'terms' }>({
     isOpen: false,
     tab: 'privacy',
@@ -38,6 +43,27 @@ export const Sidebar: React.FC = () => {
 
         {/* Navigation Grouping */}
         <nav className="p-3 space-y-5 text-xs">
+          {isDoctor ? (
+            <div>
+              <span className="px-3 text-[9px] font-semibold uppercase tracking-widest text-stone-400 block mb-1.5">
+                Doctor Portal
+              </span>
+              <NavLink
+                to="/doctor"
+                className={({ isActive }) =>
+                  `flex items-center gap-2.5 px-3 py-1.5 rounded-sm transition-colors text-[12.5px] ${
+                    isActive
+                      ? 'bg-white text-[#184e5a] font-semibold shadow-2xs border-l-2 border-[#184e5a]'
+                      : 'text-stone-600 hover:text-[#184e5a] hover:bg-[#ede9e1]'
+                  }`
+                }
+              >
+                <Stethoscope className="w-4 h-4 text-[#184e5a] shrink-0" />
+                <span>Connected Patients</span>
+              </NavLink>
+            </div>
+          ) : (
+            <>
           <div>
             <span className="px-3 text-[9px] font-semibold uppercase tracking-widest text-stone-400 block mb-1.5">
               Overview
@@ -72,8 +98,34 @@ export const Sidebar: React.FC = () => {
               }
             >
               <CalendarDays className="w-4 h-4 text-stone-500 shrink-0" />
-              <span>Routines & Meds</span>
+              <span>Routines &amp; Meds</span>
             </NavLink>
+            <NavLink
+              to="/medications"
+              className={({ isActive }) =>
+                `flex items-center gap-2.5 px-3 py-1.5 rounded-sm transition-colors text-[12.5px] mt-0.5 ${
+                  isActive
+                    ? 'bg-white text-[#184e5a] font-semibold shadow-2xs border-l-2 border-[#184e5a]'
+                    : 'text-stone-600 hover:text-[#184e5a] hover:bg-[#ede9e1]'
+                }`
+              }
+            >
+              <Pill className="w-4 h-4 text-stone-500 shrink-0" />
+              <span>Med Safety &amp; Adherence</span>
+            </NavLink>
+            {/* <NavLink
+              to="/doctor-connect"
+              className={({ isActive }) =>
+                `flex items-center gap-2.5 px-3 py-1.5 rounded-sm transition-colors text-[12.5px] mt-0.5 ${
+                  isActive
+                    ? 'bg-white text-[#184e5a] font-semibold shadow-2xs border-l-2 border-[#184e5a]'
+                    : 'text-stone-600 hover:text-[#184e5a] hover:bg-[#ede9e1]'
+                }`
+              }
+            >
+              <Stethoscope className="w-4 h-4 text-stone-500 shrink-0" />
+              <span>Doctor Connect</span>
+            </NavLink> */}
           </div>
 
           <div>
@@ -147,6 +199,8 @@ export const Sidebar: React.FC = () => {
               <span>Conversations</span>
             </NavLink>
           </div>
+            </>
+          )}
         </nav>
       </div>
 

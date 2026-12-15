@@ -6,6 +6,7 @@ All values are read from environment variables (or .env file).
 """
 
 from functools import lru_cache
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -63,6 +64,35 @@ class Settings(BaseSettings):
     # ── Storage ───────────────────────────────────────────────────────────────────
     STORAGE_PROVIDER: str = "local"
     LOCAL_STORAGE_PATH: str = "./uploads"
+
+    # ── Meta WhatsApp Cloud API (Optional — dry-run when unset) ──────────────────
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_ACCESS_TOKEN: str = ""
+    WHATSAPP_VERIFY_TOKEN: str = "cognicompanion_verify_token"
+    WHATSAPP_APP_SECRET: str = ""
+    WHATSAPP_API_VERSION: str = "v20.0"
+
+    # ── n8n WhatsApp Bridge (Optional — takes precedence over Meta API when set) ─
+    N8N_WEBHOOK_URL: str = ""
+    N8N_OUTBOUND_HMAC_SECRET: str = ""
+    N8N_INBOUND_HMAC_SECRET: str = ""
+    N8N_SIGNATURE_TOLERANCE_SECONDS: int = 300
+
+    @model_validator(mode="after")
+    def _validate_production_whatsapp_secrets(self) -> "Settings":
+        if self.APP_ENV.lower() == "production":
+            if self.N8N_WEBHOOK_URL and (
+                not self.N8N_OUTBOUND_HMAC_SECRET or not self.N8N_INBOUND_HMAC_SECRET
+            ):
+                raise ValueError(
+                    "Production n8n WhatsApp bridge requires both "
+                    "N8N_OUTBOUND_HMAC_SECRET and N8N_INBOUND_HMAC_SECRET"
+                )
+            if self.WHATSAPP_PHONE_NUMBER_ID and not self.WHATSAPP_APP_SECRET:
+                raise ValueError(
+                    "Production Meta WhatsApp integration requires WHATSAPP_APP_SECRET"
+                )
+        return self
 
     # ── CORS ──────────────────────────────────────────────────────────────────────
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"

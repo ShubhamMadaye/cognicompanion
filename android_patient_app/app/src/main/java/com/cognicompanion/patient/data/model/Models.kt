@@ -125,7 +125,220 @@ data class TimelineEntry(
 @JsonClass(generateAdapter = true)
 data class LogMedicationRequest(
     @Json(name = "log_date") val logDate: String,
-    val taken: Boolean
+    val taken: Boolean,
+    @Json(name = "schedule_id") val scheduleId: String? = null,
+    @Json(name = "client_event_id") val clientEventId: String? = null,
+    @Json(name = "event_type") val eventType: String? = null,
+    @Json(name = "skip_reason") val skipReason: String? = null,
+    @Json(name = "event_source") val eventSource: String? = "android_app"
+)
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Geriatric Medication Catalogue, Schedules, Safety & Adverse Events
+// ─────────────────────────────────────────────────────────────────────────────
+
+@JsonClass(generateAdapter = true)
+data class MedicineSourceDto(
+    val id: String,
+    @Json(name = "source_code") val sourceCode: String,
+    val title: String,
+    val publisher: String,
+    @Json(name = "source_url") val sourceUrl: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class MedicineCatalogItemDto(
+    val id: String,
+    @Json(name = "generic_name") val genericName: String,
+    @Json(name = "normalized_ingredients") val normalizedIngredients: List<String> = emptyList(),
+    @Json(name = "clinical_area") val clinicalArea: String,
+    @Json(name = "therapeutic_class") val therapeuticClass: String,
+    @Json(name = "general_info") val generalInfo: String? = null,
+    @Json(name = "source_verified") val sourceVerified: Boolean = false,
+    @Json(name = "review_status") val reviewStatus: String = "unreviewed",
+    val source: MedicineSourceDto? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class MedicineCatalogPageDto(
+    val items: List<MedicineCatalogItemDto> = emptyList(),
+    val total: Int = 0,
+    val limit: Int = 25,
+    val offset: Int = 0
+)
+
+@JsonClass(generateAdapter = true)
+data class MedicationScheduleCreateDto(
+    @Json(name = "scheduled_time") val scheduledTime: String,
+    @Json(name = "dose_amount") val doseAmount: String? = null,
+    @Json(name = "days_of_week") val daysOfWeek: Int = 127,
+    @Json(name = "timing_label") val timingLabel: String = "SPECIFIC_TIME"
+)
+
+@JsonClass(generateAdapter = true)
+data class MedicationScheduleDto(
+    val id: String,
+    @Json(name = "medication_id") val medicationId: String,
+    @Json(name = "scheduled_time") val scheduledTime: String,
+    @Json(name = "dose_amount") val doseAmount: String? = null,
+    @Json(name = "days_of_week") val daysOfWeek: Int = 127,
+    @Json(name = "timing_label") val timingLabel: String = "SPECIFIC_TIME"
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateMedicationRequestDto(
+    val name: String,
+    val dosage: String? = null,
+    val frequency: String = "ONCE_DAILY",
+    val timing: String = "SPECIFIC_TIME",
+    @Json(name = "scheduled_time") val scheduledTime: String? = null,
+    val instructions: String? = null,
+    @Json(name = "catalog_id") val catalogId: String? = null,
+    @Json(name = "entry_provenance") val entryProvenance: String = "user_entered",
+    @Json(name = "medication_type") val medicationType: String = "prescribed",
+    @Json(name = "is_prn") val isPrn: Boolean = false,
+    val schedules: List<MedicationScheduleCreateDto>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class MedicationDto(
+    val id: String,
+    @Json(name = "patient_id") val patientId: String,
+    @Json(name = "catalog_id") val catalogId: String? = null,
+    val name: String,
+    val dosage: String? = null,
+    val frequency: String,
+    val timing: String,
+    @Json(name = "scheduled_time") val scheduledTime: String? = null,
+    val instructions: String? = null,
+    @Json(name = "entry_provenance") val entryProvenance: String = "user_entered",
+    @Json(name = "verification_status") val verificationStatus: String = "unverified",
+    @Json(name = "medication_type") val medicationType: String = "prescribed",
+    @Json(name = "is_prn") val isPrn: Boolean = false,
+    val schedules: List<MedicationScheduleDto> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class SafetyEvidenceDto(
+    @Json(name = "source_title") val sourceTitle: String,
+    @Json(name = "source_url") val sourceUrl: String? = null,
+    @Json(name = "rule_version") val ruleVersion: String = "1.0",
+    @Json(name = "source_verified") val sourceVerified: Boolean = false,
+    @Json(name = "review_status") val reviewStatus: String = "unreviewed"
+)
+
+@JsonClass(generateAdapter = true)
+data class MedicationAlertDto(
+    val id: String? = null,
+    @Json(name = "rule_code") val ruleCode: String,
+    val category: String,
+    val severity: String,
+    val message: String,
+    @Json(name = "medicine_ids") val medicineIds: List<String> = emptyList(),
+    val evidence: SafetyEvidenceDto,
+    val action: String,
+    val status: String = "open"
+)
+
+@JsonClass(generateAdapter = true)
+data class MedicationSafetyResponseDto(
+    @Json(name = "patient_id") val patientId: String,
+    @Json(name = "checked_at") val checkedAt: String,
+    val alerts: List<MedicationAlertDto> = emptyList(),
+    val disclaimer: String
+)
+
+@JsonClass(generateAdapter = true)
+data class AdverseEventRequestDto(
+    @Json(name = "medication_ids") val medicationIds: List<String> = emptyList(),
+    val symptoms: String,
+    @Json(name = "onset_at") val onsetAt: String? = null,
+    val severity: String = "mild",
+    @Json(name = "recent_med_change") val recentMedChange: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class AdverseEventResponseDto(
+    val id: String,
+    @Json(name = "patient_id") val patientId: String,
+    @Json(name = "medication_ids") val medicationIds: List<String> = emptyList(),
+    val symptoms: String,
+    @Json(name = "onset_at") val onsetAt: String? = null,
+    @Json(name = "reported_at") val reportedAt: String,
+    @Json(name = "escalation_status") val escalationStatus: String,
+    val severity: String = "mild",
+    @Json(name = "recent_med_change") val recentMedChange: Boolean = false
+)
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Doctor Connect, Consent & Appointments
+// ─────────────────────────────────────────────────────────────────────────────
+
+@JsonClass(generateAdapter = true)
+data class DoctorProfileDto(
+    val id: String,
+    @Json(name = "user_id") val userId: String,
+    @Json(name = "full_name") val fullName: String,
+    val qualifications: String? = null,
+    val speciality: String,
+    @Json(name = "clinic_name") val clinicName: String? = null,
+    val city: String? = null,
+    @Json(name = "verification_status") val verificationStatus: String
+)
+
+@JsonClass(generateAdapter = true)
+data class DoctorConnectionDto(
+    val id: String,
+    @Json(name = "patient_id") val patientId: String,
+    @Json(name = "doctor_profile_id") val doctorProfileId: String? = null,
+    @Json(name = "invited_doctor_name") val invitedDoctorName: String? = null,
+    val status: String,
+    @Json(name = "doctor_profile") val doctorProfile: DoctorProfileDto? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateConnectionRequestDto(
+    @Json(name = "doctor_profile_id") val doctorProfileId: String
+)
+
+@JsonClass(generateAdapter = true)
+data class InviteDoctorRequestDto(
+    @Json(name = "doctor_name") val doctorName: String,
+    @Json(name = "doctor_phone") val doctorPhone: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ConsentRecordDto(
+    val id: String,
+    @Json(name = "recipient_user_id") val recipientUserId: String,
+    @Json(name = "recipient_type") val recipientType: String,
+    val scope: String,
+    @Json(name = "revoked_at") val revokedAt: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class GrantConsentRequestDto(
+    @Json(name = "recipient_user_id") val recipientUserId: String,
+    @Json(name = "recipient_type") val recipientType: String = "doctor",
+    val scopes: List<String>
+)
+
+@JsonClass(generateAdapter = true)
+data class AppointmentDto(
+    val id: String,
+    @Json(name = "patient_id") val patientId: String,
+    @Json(name = "doctor_profile_id") val doctorProfileId: String,
+    @Json(name = "requested_datetime") val requestedDatetime: String,
+    val reason: String? = null,
+    val status: String,
+    @Json(name = "doctor_profile") val doctorProfile: DoctorProfileDto? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateAppointmentRequestDto(
+    @Json(name = "doctor_profile_id") val doctorProfileId: String,
+    @Json(name = "requested_datetime") val requestedDatetime: String,
+    val reason: String? = null
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -364,5 +577,8 @@ data class PendingMedicationLog(
     val medicationId: String,
     val logDate: String,
     val taken: Boolean,
+    val scheduleId: String? = null,
+    val eventType: String = if (taken) "taken" else "missed",
+    val skipReason: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )

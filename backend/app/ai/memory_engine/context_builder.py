@@ -402,15 +402,28 @@ class ContextBuilder:
                 facts_summary.append("Unrecognized query intent with no memory matches.")
 
         # Append background family and medication facts if available to enrich grounding
+        def _safe_str(obj: Any, attr: str, default: str = "") -> str:
+            try:
+                val = getattr(obj, attr, default)
+                return str(val) if val is not None else default
+            except Exception:
+                return default
+
         all_ppl = retrieved_data.get("all_known_people", [])
         if all_ppl:
-            ppl_str = ", ".join(f"{p.name} ({p.relationship or 'Family'})" for p in all_ppl if hasattr(p, "name"))
+            ppl_items = [
+                f"{_safe_str(p, 'name')} ({_safe_str(p, 'relationship', 'Family') or 'Family'})"
+                for p in all_ppl
+                if _safe_str(p, "name")
+            ]
+            ppl_str = ", ".join(ppl_items)
             if ppl_str and not any("Family & Loved Ones:" in f for f in facts_summary):
                 facts_summary.append(f"Family & Loved Ones: {ppl_str}")
 
         all_meds = retrieved_data.get("medications", [])
         if all_meds:
-            meds_str = ", ".join(m.name for m in all_meds if hasattr(m, "name"))
+            meds_items = [_safe_str(m, "name") for m in all_meds if _safe_str(m, "name")]
+            meds_str = ", ".join(meds_items)
             if meds_str and not any("Prescribed Medications:" in f for f in facts_summary):
                 facts_summary.append(f"Prescribed Medications: {meds_str}")
 

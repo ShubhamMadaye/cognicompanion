@@ -103,5 +103,10 @@ dependencies {
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
+    // UI Icons & Charts
+    implementation("br.com.devsrsouza.compose.icons:tabler-icons:1.1.1")
+    implementation("com.patrykandpatrick.vico:compose-m3:2.0.0-beta.2")
+
     debugImplementation(libs.androidx.ui.tooling)
+    testImplementation(libs.junit)
 }

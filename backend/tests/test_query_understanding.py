@@ -75,7 +75,8 @@ def test_levenshtein_identical():
     assert _levenshtein("Rahul", "Rahul") == 0
 
 def test_levenshtein_one_transposition():
-    assert _levenshtein("Rhaul", "Rahul") == 2  # Transposition counts as 2 ops
+    # Damerau-Levenshtein correctly treats adjacent transposition ("Rhaul" -> "Rahul") as 1 operation
+    assert _levenshtein("Rhaul", "Rahul") == 1
 
 def test_levenshtein_one_substitution():
     assert _levenshtein("Rahul", "Rahul") == 0

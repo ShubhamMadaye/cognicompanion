@@ -31,6 +31,7 @@ from app.domains.timeline.router import router as timeline_router
 from app.domains.games.router import router as games_router
 from app.domains.voice.router import router as voice_router
 from app.domains.analytics.router import router as analytics_router
+# from app.domains.doctor_connect.router import router as doctor_connect_router
 
 settings = get_settings()
 
@@ -102,6 +103,7 @@ app.include_router(timeline_router, prefix=API_PREFIX)
 app.include_router(games_router, prefix=API_PREFIX)
 app.include_router(voice_router, prefix=API_PREFIX)
 app.include_router(analytics_router, prefix=API_PREFIX)
+# app.include_router(doctor_connect_router, prefix=API_PREFIX)
 
 
 # ── Health Check ──────────────────────────────────────────────────────────────

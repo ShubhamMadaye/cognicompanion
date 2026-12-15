@@ -22,10 +22,30 @@ from app.core.config import get_settings
 # Import all domain models so their tables are registered on Base.metadata
 from app.domains.patients.models import User, Patient, CaregiverPatient  # noqa: F401
 from app.domains.memories.models import Person, Memory, MemoryMedia, memory_person  # noqa: F401
-from app.domains.timeline.models import Medication, MedicationAdherenceLog, Routine, Event  # noqa: F401
+from app.domains.timeline.models import (  # noqa: F401
+    AdverseEventReport,
+    Event,
+    Medication,
+    MedicationAdherenceLog,
+    MedicationAlert,
+    MedicationAuditLog,
+    MedicationSchedule,
+    MedicineCatalog,
+    MedicineSafetyRule,
+    MedicineSource,
+    Routine,
+)
 from app.domains.games.models import Game, GameSession  # noqa: F401
 from app.domains.analytics.models import DailyStatistic, CognitiveMetric  # noqa: F401
 from app.domains.voice.models import Conversation, ConversationMessage, MemoryEmbedding  # noqa: F401
+from app.domains.doctor_connect.models import (  # noqa: F401
+    Appointment,
+    ConsentRecord,
+    ConsultationRecord,
+    DoctorPatientConnection,
+    DoctorProfile,
+    WhatsAppNotificationLog,
+)
 
 config = context.config
 settings = get_settings()

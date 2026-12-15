@@ -11,6 +11,10 @@ import { Timeline } from './pages/Timeline';
 import { Games } from './pages/Games';
 import { CPI } from './pages/CPI';
 import { Assistant } from './pages/Assistant';
+import { MedicationSafetyDashboard } from './pages/MedicationSafetyDashboard';
+// import { DoctorPortal } from './pages/DoctorPortal';
+// import { DoctorConnectPage } from './pages/DoctorConnectPage';
+import { useAuth } from './context/AuthContext';
 
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -31,10 +35,13 @@ export function App() {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<Navigate to="/dashboard" replace />} />
+              <Route index element={<RoleHomeRedirect />} />
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="memories" element={<Memories />} />
               <Route path="timeline" element={<Timeline />} />
+              <Route path="medications" element={<MedicationSafetyDashboard />} />
+              {/* <Route path="doctor-connect" element={<DoctorConnectPage />} />
+              <Route path="doctor" element={<DoctorPortal />} /> */}
               <Route path="games" element={<Games />} />
               <Route path="cpi" element={<CPI />} />
               <Route path="assistant" element={<Assistant />} />
@@ -46,6 +53,14 @@ export function App() {
     </AuthProvider>
     </ErrorBoundary>
   );
+}
+
+export function RoleHomeRedirect() {
+  const { user } = useAuth();
+  if (user?.role === 'DOCTOR') {
+    return <Navigate to="/doctor" replace />;
+  }
+  return <Navigate to="/dashboard" replace />;
 }
 
 export default App;

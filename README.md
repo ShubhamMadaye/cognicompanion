@@ -165,3 +165,5 @@ docker compose logs -f backend
 - **Backend API Docs**: `http://localhost:8000/docs`
 - **PostgreSQL Database**: `localhost:5432`
 
+
+

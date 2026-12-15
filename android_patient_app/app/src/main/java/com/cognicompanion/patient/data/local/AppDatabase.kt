@@ -18,6 +18,12 @@ interface TimelineCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entries: List<CachedTimelineEntity>)
 
+    @Query("SELECT * FROM cached_timeline WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): CachedTimelineEntity?
+
+    @Update
+    suspend fun update(entry: CachedTimelineEntity)
+
     @Query("DELETE FROM cached_timeline")
     suspend fun clearAll()
 }
@@ -41,7 +47,7 @@ interface PendingMedLogDao {
 
 @Database(
     entities = [CachedTimelineEntity::class, PendingMedicationLog::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

@@ -105,8 +105,9 @@ class SemanticRetriever:
                     .order_by(dist_expr.asc())
                     .limit(limit * 2)
                 )
-                result = await self._db.execute(stmt)
-                rows = result.all()
+                async with self._db.begin_nested():
+                    result = await self._db.execute(stmt)
+                    rows = result.all()
 
                 for emb_row, mem, sim_val in rows:
                     similarity = float(sim_val)
@@ -126,17 +127,22 @@ class SemanticRetriever:
                 logger.warning("pgvector SQL similarity search failed (%s), falling back to Python similarity", e)
 
         # 3. SQLite / Fallback: patient-scoped query with Python cosine similarity
-        stmt = (
-            select(MemoryEmbedding, Memory)
-            .join(Memory, MemoryEmbedding.memory_id == Memory.id)
-            .options(selectinload(Memory.people), selectinload(Memory.media))
-            .where(
-                Memory.patient_id == patient_id,
-                MemoryEmbedding.embedding.isnot(None),
+        try:
+            stmt = (
+                select(MemoryEmbedding, Memory)
+                .join(Memory, MemoryEmbedding.memory_id == Memory.id)
+                .options(selectinload(Memory.people), selectinload(Memory.media))
+                .where(
+                    Memory.patient_id == patient_id,
+                    MemoryEmbedding.embedding.isnot(None),
+                )
             )
-        )
-        result = await self._db.execute(stmt)
-        rows = result.all()
+            async with self._db.begin_nested():
+                result = await self._db.execute(stmt)
+                rows = result.all()
+        except Exception as e:
+            logger.warning("Fallback embedding query failed (%s), returning empty semantic matches", e)
+            return []
 
         for emb_row, mem in rows:
             raw_emb = emb_row.embedding

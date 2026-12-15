@@ -121,9 +121,21 @@ export type MedicationTiming =
   | 'BEDTIME'
   | 'SPECIFIC_TIME';
 
+export interface MedicationSchedule {
+  id: string;
+  medication_id: string;
+  scheduled_time: string;
+  dose_amount?: string | null;
+  days_of_week: number;
+  timing_label: MedicationTiming;
+  timezone_name: string;
+  is_active: boolean;
+}
+
 export interface Medication {
   id: string;
   patient_id: string;
+  catalog_id?: string | null;
   name: string;
   dosage: string;
   frequency: MedicationFrequency;
@@ -131,8 +143,128 @@ export interface Medication {
   scheduled_time?: string | null;
   start_date?: string | null;
   end_date?: string | null;
+  instructions?: string | null;
   notes?: string | null;
+  entry_provenance?: string;
+  verification_status?: string;
+  medication_type?: 'prescribed' | 'otc' | 'supplement';
+  is_prn?: boolean;
+  paused_until?: string | null;
   is_active: boolean;
+  schedules?: MedicationSchedule[];
+}
+
+export interface MedicineSource {
+  id: string;
+  source_code: string;
+  title: string;
+  publisher: string;
+  source_url?: string | null;
+  publication_date?: string | null;
+}
+
+export interface MedicineCatalogItem {
+  id: string;
+  generic_name: string;
+  normalized_ingredients: string[];
+  brand_names: string[];
+  clinical_area: string;
+  therapeutic_class: string;
+  dosage_forms_strengths?: string[] | null;
+  general_info?: string | null;
+  precautions?: string | null;
+  source_verified: boolean;
+  review_status: 'unreviewed' | 'source_checked' | 'professionally_reviewed';
+  source?: MedicineSource | null;
+}
+
+export interface SafetyEvidence {
+  source_title: string;
+  source_url?: string | null;
+  rule_version: string;
+  source_verified: boolean;
+  review_status: 'unreviewed' | 'source_checked' | 'professionally_reviewed';
+}
+
+export interface MedicationAlertItem {
+  id?: string | null;
+  rule_code: string;
+  category: string;
+  severity: 'review' | 'low' | 'moderate' | 'high';
+  message: string;
+  medicine_ids: string[];
+  evidence: SafetyEvidence;
+  action: string;
+  status: 'open' | 'acknowledged' | 'resolved';
+  acknowledged_at?: string | null;
+}
+
+export interface MedicationSafetyResponse {
+  patient_id: string;
+  checked_at: string;
+  alerts: MedicationAlertItem[];
+  disclaimer: string;
+}
+
+export interface MedicationAdherenceBreakdown {
+  medication_id: string;
+  medication_name: string;
+  scheduled_doses: number;
+  taken_doses: number;
+  missed_doses: number;
+  skipped_doses: number;
+  snoozed_doses: number;
+  adherence_rate_percent?: number | null;
+}
+
+export interface AdherenceReport {
+  patient_id: string;
+  start_date: string;
+  end_date: string;
+  scheduled_doses: number;
+  confirmed_taken_doses: number;
+  missed_doses: number;
+  skipped_doses: number;
+  snoozed_doses: number;
+  on_time_adherence_percent?: number | null;
+  average_confirmation_delay_minutes?: number | null;
+  medications: MedicationAdherenceBreakdown[];
+  missed_dose_patterns?: string[];
+  limitations: string;
+}
+
+export interface AdverseEventReport {
+  id: string;
+  patient_id: string;
+  medication_ids: string[];
+  symptoms: string;
+  onset_at?: string | null;
+  reported_at: string;
+  reporter_role: string;
+  escalation_status: string;
+  severity?: 'mild' | 'moderate' | 'severe';
+  recent_med_change?: boolean;
+  pvpi_reference_url?: string;
+}
+
+export interface MedicationAuditItem {
+  id: string;
+  actor_role: string;
+  action: string;
+  entity_id: string;
+  before_snapshot?: Record<string, any> | null;
+  after_snapshot?: Record<string, any> | null;
+  created_at: string;
+}
+
+export interface MedicationReconciliationResponse {
+  patient_id: string;
+  total_active_medications: number;
+  prescribed_count: number;
+  otc_count: number;
+  supplement_count: number;
+  prn_count: number;
+  changes: MedicationAuditItem[];
 }
 export interface TimelineEntry {
   kind: 'routine' | 'medication' | 'event' | 'memory';

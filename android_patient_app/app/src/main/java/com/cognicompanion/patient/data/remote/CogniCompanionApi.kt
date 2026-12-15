@@ -53,7 +53,7 @@ interface CogniCompanionApi {
         @Path("patientId") patientId: String
     ): List<PersonResponse>
 
-    // ── Medication Log ────────────────────────────────────────────────────────
+    // ── Medication Log & Geriatric Safety ─────────────────────────────────────
 
     @POST("patients/{patientId}/medications/{medicationId}/log")
     suspend fun logMedication(
@@ -61,6 +61,104 @@ interface CogniCompanionApi {
         @Path("medicationId") medicationId: String,
         @Body request: LogMedicationRequest
     ): Any
+
+    @GET("medications/catalog")
+    suspend fun getMedicineCatalog(
+        @Query("q") query: String? = null,
+        @Query("limit") limit: Int = 25,
+        @Query("offset") offset: Int = 0
+    ): MedicineCatalogPageDto
+
+    @GET("patients/{patientId}/medications")
+    suspend fun listPatientMedications(
+        @Path("patientId") patientId: String
+    ): List<MedicationDto>
+
+    @POST("patients/{patientId}/medications")
+    suspend fun createPatientMedication(
+        @Path("patientId") patientId: String,
+        @Body request: CreateMedicationRequestDto
+    ): MedicationDto
+
+    @GET("patients/{patientId}/medication-schedule")
+    suspend fun getMedicationSchedule(
+        @Path("patientId") patientId: String,
+        @Query("day") day: String? = null
+    ): List<TimelineEntry>
+
+    @GET("patients/{patientId}/medication-safety")
+    suspend fun getMedicationSafety(
+        @Path("patientId") patientId: String
+    ): MedicationSafetyResponseDto
+
+    @POST("patients/{patientId}/adverse-events")
+    suspend fun createAdverseEvent(
+        @Path("patientId") patientId: String,
+        @Body request: AdverseEventRequestDto
+    ): AdverseEventResponseDto
+
+    @GET("patients/{patientId}/adverse-events")
+    suspend fun listAdverseEvents(
+        @Path("patientId") patientId: String
+    ): List<AdverseEventResponseDto>
+
+    // ── Doctor Connect, Consent & Appointments ────────────────────────────────
+
+    @GET("doctors")
+    suspend fun discoverDoctors(
+        @Query("q") query: String? = null
+    ): List<DoctorProfileDto>
+
+    @GET("patients/{patientId}/doctor-connections")
+    suspend fun listDoctorConnections(
+        @Path("patientId") patientId: String
+    ): List<DoctorConnectionDto>
+
+    @POST("patients/{patientId}/doctor-connections")
+    suspend fun requestDoctorConnection(
+        @Path("patientId") patientId: String,
+        @Body request: CreateConnectionRequestDto
+    ): DoctorConnectionDto
+
+    @POST("patients/{patientId}/doctor-connections/invite")
+    suspend fun inviteFamilyDoctor(
+        @Path("patientId") patientId: String,
+        @Body request: InviteDoctorRequestDto
+    ): DoctorConnectionDto
+
+    @POST("patients/{patientId}/doctor-connections/{connectionId}/revoke")
+    suspend fun revokeDoctorConnection(
+        @Path("patientId") patientId: String,
+        @Path("connectionId") connectionId: String
+    ): DoctorConnectionDto
+
+    @GET("patients/{patientId}/consents")
+    suspend fun listConsents(
+        @Path("patientId") patientId: String
+    ): List<ConsentRecordDto>
+
+    @POST("patients/{patientId}/consents")
+    suspend fun grantConsents(
+        @Path("patientId") patientId: String,
+        @Body request: GrantConsentRequestDto
+    ): List<ConsentRecordDto>
+
+    @POST("patients/{patientId}/consents/{consentId}/revoke")
+    suspend fun revokeConsent(
+        @Path("patientId") patientId: String,
+        @Path("consentId") consentId: String
+    ): ConsentRecordDto
+
+    @GET("patients/{patientId}/appointments")
+    suspend fun listAppointments(
+        @Path("patientId") patientId: String
+    ): List<AppointmentDto>
+
+    @POST("patients/{patientId}/appointments")
+    suspend fun requestAppointment(
+        @Path("patientId") patientId: String,
+        @Body request: CreateAppointmentRequestDto
+    ): AppointmentDto
 
     // ── Voice / Assistant ─────────────────────────────────────────────────────
 

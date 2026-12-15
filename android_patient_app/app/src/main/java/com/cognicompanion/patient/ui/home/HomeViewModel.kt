@@ -37,7 +37,20 @@ class HomeViewModel @Inject constructor(
 
     init {
         load()
+        observeCachedTimeline()
         startPolling()
+    }
+
+    private fun observeCachedTimeline() {
+        viewModelScope.launch {
+            repository.observeTimelineEntries().collect { cachedTimeline ->
+                if (cachedTimeline.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(
+                        timeline = cachedTimeline
+                    )
+                }
+            }
+        }
     }
 
     fun load() {

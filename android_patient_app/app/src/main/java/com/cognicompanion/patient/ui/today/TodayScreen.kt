@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cognicompanion.patient.data.model.TimelineEntry
+import com.cognicompanion.patient.ui.theme.CogniColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -32,9 +33,16 @@ fun TodayScreen(
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH))
     }
 
+    var isUserRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isLoading) {
+        if (!uiState.isLoading) isUserRefreshing = false
+    }
+
     Scaffold(
+        containerColor = CogniColors.Ivory,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = CogniColors.Ivory),
                 title = {
                     Column {
                         Text("Today's Plan", fontWeight = FontWeight.SemiBold)
@@ -57,8 +65,11 @@ fun TodayScreen(
         }
     ) { padding ->
         PullToRefreshBox(
-            isRefreshing = uiState.isLoading,
-            onRefresh = viewModel::load,
+            isRefreshing = isUserRefreshing,
+            onRefresh = {
+                isUserRefreshing = true
+                viewModel.load()
+            },
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             when {

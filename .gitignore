@@ -42,4 +42,4 @@ docker-compose.override.yml
 # README.md is whitelisted so it still appears on GitHub
 *.md
 !README.md
-
+!PROJECT_REPORT.md

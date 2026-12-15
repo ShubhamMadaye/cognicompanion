@@ -350,14 +350,16 @@ class VoiceViewModel @Inject constructor(
             errorMessage = null
         )
 
+        val targetFile = File(context.cacheDir, "voice_${System.currentTimeMillis()}.wav")
+        audioFile = targetFile
         recordingJob = viewModelScope.launch(Dispatchers.IO) {
-            audioFile = recordPcmToWav()
+            recordPcmToWav(targetFile)
         }
     }
 
     fun stopRecordingAndSend() {
         if (_uiState.value.voiceState != VoiceState.Recording) return
-        recordingJob?.cancel()
+        val job = recordingJob
         recordingJob = null
 
         val file = audioFile ?: run {
@@ -375,6 +377,7 @@ class VoiceViewModel @Inject constructor(
         )
 
         viewModelScope.launch {
+            job?.join()
             when (val result = voiceRepository.voiceConverse(
                 audioFile      = file,
                 conversationId = _uiState.value.conversationId
@@ -456,36 +459,43 @@ class VoiceViewModel @Inject constructor(
 
     // ── PCM → WAV recording ──────────────────────────────────────────────────
 
-    private suspend fun recordPcmToWav(): File = withContext(Dispatchers.IO) {
+    private suspend fun recordPcmToWav(pcmFile: File): File = withContext(Dispatchers.IO) {
         val sampleRate  = 16000
         val channelCfg  = AudioFormat.CHANNEL_IN_MONO
         val encoding    = AudioFormat.ENCODING_PCM_16BIT
         val bufferSize  = AudioRecord.getMinBufferSize(sampleRate, channelCfg, encoding)
+            .coerceAtLeast(3200)
 
         val recorder = AudioRecord(
             MediaRecorder.AudioSource.MIC,
             sampleRate, channelCfg, encoding, bufferSize
         )
 
-        val pcmFile = File(context.cacheDir, "voice_${System.currentTimeMillis()}.wav")
-        val buffer  = ShortArray(bufferSize)
+        val buffer = ShortArray(bufferSize)
 
         try {
-            recorder.startRecording()
-            FileOutputStream(pcmFile).use { fos ->
-                writeWavHeader(fos, sampleRate, 1, 16)
-                while (_uiState.value.voiceState == VoiceState.Recording) {
-                    val read = recorder.read(buffer, 0, bufferSize)
-                    if (read > 0) {
-                        val bytes = ByteArray(read * 2)
-                        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(buffer, 0, read)
-                        fos.write(bytes)
+            if (recorder.state == AudioRecord.STATE_INITIALIZED) {
+                recorder.startRecording()
+                FileOutputStream(pcmFile).use { fos ->
+                    writeWavHeader(fos, sampleRate, 1, 16)
+                    while (_uiState.value.voiceState == VoiceState.Recording) {
+                        val read = recorder.read(buffer, 0, bufferSize)
+                        if (read > 0) {
+                            val bytes = ByteArray(read * 2)
+                            ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(buffer, 0, read)
+                            fos.write(bytes)
+                        }
                     }
                 }
+                updateWavHeader(pcmFile)
             }
-            updateWavHeader(pcmFile)
         } finally {
-            recorder.stop()
+            try {
+                if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    recorder.stop()
+                }
+            } catch (_: Exception) {
+            }
             recorder.release()
         }
         pcmFile

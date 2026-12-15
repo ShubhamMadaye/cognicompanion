@@ -34,7 +34,7 @@ class LoginViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val token = tokenStore.getAccessToken()
-            val savedUrl = tokenStore.getBaseUrl() ?: "http://10.0.2.2:8000/api/v1/"
+            val savedUrl = tokenStore.getBaseUrl() ?: "http://10.83.59.154:8000/api/v1/"
             _uiState.value = _uiState.value.copy(
                 serverUrl = savedUrl,
                 isLoggedIn = token != null

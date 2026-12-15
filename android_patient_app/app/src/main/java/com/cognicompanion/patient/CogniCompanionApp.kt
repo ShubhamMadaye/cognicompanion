@@ -9,6 +9,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.cognicompanion.patient.reminder.AlarmReceiver
 import com.cognicompanion.patient.sync.OutboxWorker
 import dagger.hilt.android.HiltAndroidApp
 import java.util.concurrent.TimeUnit
@@ -27,6 +28,9 @@ class CogniCompanionApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+
+        // 1. Initialize High-Importance Notification Channel for Medicine Reminders
+        AlarmReceiver.createNotificationChannel(this)
 
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)

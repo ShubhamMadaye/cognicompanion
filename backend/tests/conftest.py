@@ -24,6 +24,7 @@ import app.domains.voice.models      # noqa: F401
 import app.domains.games.models      # noqa: F401
 import app.domains.timeline.models   # noqa: F401
 import app.domains.analytics.models  # noqa: F401
+import app.domains.doctor_connect.models  # noqa: F401
 from app.main import app as fastapi_app
 
 # ── Test Database (SQLite in-memory for fast tests) ───────────────────────────

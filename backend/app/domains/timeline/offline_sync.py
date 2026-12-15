@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.games.models import DifficultyLevel, GameSession, SessionStatus
 from app.domains.timeline.models import (
+    DoseEventType,
     Event,
     EventType,
     Medication,
@@ -188,20 +189,44 @@ class OfflineSyncService:
 
         taken = bool(payload.get("taken", True))
         notes = payload.get("notes")
+        schedule_id_str = payload.get("schedule_id")
+        schedule_id = uuid.UUID(str(schedule_id_str)) if schedule_id_str else None
+        event_type_raw = payload.get("event_type")
+        event_type = (
+            DoseEventType(event_type_raw)
+            if event_type_raw in {e.value for e in DoseEventType}
+            else (DoseEventType.TAKEN if taken else DoseEventType.MISSED)
+        )
+        is_taken = event_type == DoseEventType.TAKEN
 
-        # Idempotency check: Does a log already exist for this (medication, date)?
-        stmt = select(MedicationAdherenceLog).where(
+        # 1. Idempotency check by client_event_id first
+        client_dup = await self.db.execute(
+            select(MedicationAdherenceLog).where(
+                MedicationAdherenceLog.client_event_id == item.client_event_id
+            )
+        )
+        if client_dup.scalar_one_or_none():
+            return SyncStatus.ALREADY_PROCESSED, "Adherence log already recorded", None
+
+        # 2. Idempotency check by (medication_id, schedule_id, date)
+        filters = [
             MedicationAdherenceLog.medication_id == med_id,
             MedicationAdherenceLog.log_date == target_date,
-        )
-        res = await self.db.execute(stmt)
+        ]
+        if schedule_id is not None:
+            filters.append(MedicationAdherenceLog.schedule_id == schedule_id)
+        else:
+            filters.append(MedicationAdherenceLog.schedule_id.is_(None))
+
+        res = await self.db.execute(select(MedicationAdherenceLog).where(*filters))
         existing = res.scalar_one_or_none()
 
         if existing:
-            if existing.taken == taken:
+            if existing.event_type == event_type and existing.taken == is_taken:
                 return SyncStatus.ALREADY_PROCESSED, "Adherence log already recorded", None
-            # Update state
-            existing.taken = taken
+            existing.taken = is_taken
+            existing.event_type = event_type
+            existing.event_timestamp = item.client_timestamp
             if notes:
                 existing.notes = notes
             return SyncStatus.PROCESSED, "Updated existing adherence log", target_date
@@ -209,9 +234,15 @@ class OfflineSyncService:
         log = MedicationAdherenceLog(
             id=item.client_event_id,
             medication_id=med_id,
+            schedule_id=schedule_id,
+            client_event_id=item.client_event_id,
+            dose_occurrence_key=f"{schedule_id or 'default'}:{target_date.isoformat()}",
             log_date=target_date,
-            taken=taken,
-            taken_at=item.client_timestamp,
+            taken=is_taken,
+            event_type=event_type,
+            taken_at=item.client_timestamp if is_taken else None,
+            event_timestamp=item.client_timestamp,
+            event_source="offline_sync",
             notes=notes,
         )
         self.db.add(log)

@@ -1,0 +1,289 @@
+{
+  "name": "CogniCompanion — Hardened WhatsApp Bridge (Template Outbound + Async Callback + Verified Inbound)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cognicompanion-whatsapp-outbound",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "outbound-webhook-trigger",
+      "name": "Outbound Webhook (From FastAPI)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst ts = String(headers['x-n8n-timestamp'] || '');\nconst sig = String(headers['x-n8n-signature'] || '');\nconst secret = $env.N8N_OUTBOUND_HMAC_SECRET || '';\nconst rawBody = typeof item.json.rawBody === 'string' ? item.json.rawBody : JSON.stringify(item.json.body || {});\nif (secret) {\n  const age = Math.abs(Math.floor(Date.now() / 1000) - parseInt(ts || '0', 10));\n  if (!ts || Number.isNaN(age) || age > 300) throw new Error('Expired or missing X-N8N-Timestamp');\n  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest('hex');\n  if (!sig || sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {\n    throw new Error('Invalid X-N8N-Signature');\n  }\n}\nreturn [{ json: item.json.body || JSON.parse(rawBody) }];"
+      },
+      "id": "verify-outbound-hmac",
+      "name": "Verify Outbound HMAC & Timestamp",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v20.0/{{ $env.WHATSAPP_PHONE_NUMBER_ID }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.WHATSAPP_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"to\": \"{{ $json.recipient_phone }}\",\n  \"type\": \"template\",\n  \"template\": {\n    \"name\": \"{{ $json.template_name }}\",\n    \"language\": { \"code\": \"{{ $json.language || 'en' }}\" },\n    \"components\": [\n      {\n        \"type\": \"body\",\n        \"parameters\": {{ JSON.stringify(($json.template_params || []).map(p => ({ type: 'text', text: String(p) }))) }}\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "id": "send-whatsapp-template",
+      "name": "Send WhatsApp Template (Meta Cloud API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 200],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst orig = $('Verify Outbound HMAC & Timestamp').first().json;\nconst res = $input.first().json;\nconst msgId = res.messages?.[0]?.id || null;\nconst errCode = res.error?.code ? String(res.error.code) : (res.errorMessage ? 'meta_send_error' : null);\nconst payload = {\n  log_id: orig.log_id,\n  status: msgId ? 'sent' : 'failed',\n  provider_message_id: msgId,\n  error_code: errCode\n};\nconst rawBody = JSON.stringify(payload);\nconst ts = String(Math.floor(Date.now() / 1000));\nconst secret = $env.N8N_INBOUND_HMAC_SECRET || '';\nconst sig = secret ? ('sha256=' + crypto.createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest('hex')) : '';\nreturn [{ json: { rawBody, ts, sig } }];"
+      },
+      "id": "sign-callback",
+      "name": "Sign Delivery Callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [940, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.COGNICOMPANION_API_BASE || 'http://host.docker.internal:8000') + '/api/v1/whatsapp/n8n/callback' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-N8N-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-N8N-Signature",
+              "value": "={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {}
+      },
+      "id": "post-callback-fastapi",
+      "name": "POST Callback to FastAPI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 200]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cognicompanion-whatsapp-inbound",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "inbound-webhook-trigger",
+      "name": "Inbound Meta Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 520]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst metaSig = String(headers['x-hub-signature-256'] || '');\nconst appSecret = $env.WHATSAPP_APP_SECRET || '';\nconst rawBody = typeof item.json.rawBody === 'string' ? item.json.rawBody : JSON.stringify(item.json.body || {});\nif (appSecret) {\n  const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');\n  if (!metaSig || metaSig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(metaSig), Buffer.from(expected))) {\n    throw new Error('Invalid X-Hub-Signature-256');\n  }\n}\nconst parsed = item.json.body || JSON.parse(rawBody);\nconst msg = parsed.entry?.[0]?.changes?.[0]?.value?.messages?.[0] || {};\nconst inboundPayload = {\n  sender_phone: msg.from || parsed.sender_phone || 'unknown',\n  message_text: msg.text?.body || parsed.message_text || '',\n  recipient_role: 'caregiver',\n  raw_meta_body: rawBody,\n  meta_signature: metaSig\n};\nconst forwardRaw = JSON.stringify(inboundPayload);\nconst ts = String(Math.floor(Date.now() / 1000));\nconst inSecret = $env.N8N_INBOUND_HMAC_SECRET || '';\nconst sig = inSecret ? ('sha256=' + crypto.createHmac('sha256', inSecret).update(`${ts}.${forwardRaw}`).digest('hex')) : '';\nreturn [{ json: { forwardRaw, ts, sig } }];"
+      },
+      "id": "verify-meta-and-sign",
+      "name": "Verify Meta Signature & Sign Forward",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 520]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"status\": \"received\" }",
+        "options": {}
+      },
+      "id": "ack-meta-immediately",
+      "name": "Acknowledge Meta 200 Immediately",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [680, 520]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.COGNICOMPANION_API_BASE || 'http://host.docker.internal:8000') + '/api/v1/whatsapp/n8n/inbound' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-N8N-Timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "X-N8N-Signature",
+              "value": "={{ $json.sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.forwardRaw }}",
+        "options": {}
+      },
+      "id": "forward-to-fastapi",
+      "name": "Process Command in FastAPI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 520]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v20.0/{{ $env.WHATSAPP_PHONE_NUMBER_ID }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.WHATSAPP_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"to\": \"{{ $json.recipient_phone }}\",\n  \"type\": \"text\",\n  \"text\": {\n    \"body\": {{ JSON.stringify($json.reply_text) }}\n  }\n}",
+        "options": {}
+      },
+      "id": "send-whatsapp-reply",
+      "name": "Send WhatsApp Reply (24h Window)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1160, 520]
+    }
+  ],
+  "connections": {
+    "Outbound Webhook (From FastAPI)": {
+      "main": [
+        [
+          {
+            "node": "Verify Outbound HMAC & Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Outbound HMAC & Timestamp": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Template (Meta Cloud API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Template (Meta Cloud API)": {
+      "main": [
+        [
+          {
+            "node": "Sign Delivery Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Delivery Callback": {
+      "main": [
+        [
+          {
+            "node": "POST Callback to FastAPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inbound Meta Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Meta Signature & Sign Forward",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Meta Signature & Sign Forward": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge Meta 200 Immediately",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge Meta 200 Immediately": {
+      "main": [
+        [
+          {
+            "node": "Process Command in FastAPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Command in FastAPI": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply (24h Window)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  },
+  "versionId": "2"
+}
