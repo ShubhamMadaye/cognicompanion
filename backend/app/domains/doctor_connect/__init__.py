@@ -1,1 +1,0 @@
-"""Doctor Connect domain package."""
